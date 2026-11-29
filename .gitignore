@@ -26,5 +26,6 @@ env/
 
 *.pdf
 *.png
+*.fits
 *.json
 *.sqlite3
