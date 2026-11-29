@@ -20,12 +20,13 @@ PLOT_NAME = re.compile(r"(\d+)_obs_(all_obs|\d{8}(?:_\d{8})?)\.png", re.IGNORECA
 LATENT_NAME = re.compile(r"Latent\d+", re.IGNORECASE)
 
 
-def index_plots(root):
+def index_plots(root, folder=None, *, allow_empty=False):
     """Return observation names and relative paths grouped by exact TARGETID."""
     if not root.is_dir():
         raise ValueError(f"Plot folder does not exist: {root}")
     targets = {}
-    for path in sorted(root.rglob("*")):
+    plot_dir = root / folder if folder else root
+    for path in sorted(plot_dir.rglob("*")):
         match = PLOT_NAME.fullmatch(path.name)
         if not match or not path.is_file():
             continue
@@ -35,8 +36,8 @@ def index_plots(root):
         if observation in plots:
             raise ValueError(f"Duplicate plot for {target_id} / {observation}: {path}")
         plots[observation] = quote(path.relative_to(root).as_posix(), safe="/")
-    if not targets:
-        raise ValueError(f"No TARGETID_obs_*.png files in {root}")
+    if not targets and not allow_empty:
+        raise ValueError(f"No TARGETID_obs_*.png files in {plot_dir}")
     return targets
 
 
@@ -157,7 +158,9 @@ REVIEW_FLAGS = (
     "reconstruction-error",
     "continuum-offset",
     "lya",
+    "tentative",
     "intermediate-clq",
+    "clq-in-normalized",
     "exceptional-clq",
 )
 
@@ -191,16 +194,17 @@ def import_scores(connection, name, rows):
     return {"inserted": inserted, "skipped": len(entries) - len(inserted)}
 
 
-def serve_viewer(viewer, dataset_path, plot_root, plots, port, score_db):
+def serve_viewer(viewer, dataset_path, plot_root, plots, port, score_db, *, diagnostics=None):
     """Serve the viewer, index, and indexed PNGs on the local machine."""
     plot_root = plot_root.resolve()
     files = {"/": viewer, "/index.html": viewer, "/dataset.json": dataset_path}
-    for observations in plots.values():
-        for encoded_path in observations.values():
-            relative = unquote(encoded_path)
-            path = (plot_root / relative).resolve()
-            if plot_root in path.parents:
-                files["/plots/" + relative] = path
+    for index in (plots, diagnostics or {}):
+        for observations in index.values():
+            for encoded_path in observations.values():
+                relative = unquote(encoded_path)
+                path = (plot_root / relative).resolve()
+                if plot_root in path.parents:
+                    files["/plots/" + relative] = path
     score_db.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(score_db)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -263,7 +267,7 @@ def serve_viewer(viewer, dataset_path, plot_root, plots, port, score_db):
                 return super().do_GET()
             params = parse_qs(request.query)
             if "reviewer" not in params:
-                self.send_json({"shared": True})
+                self.send_json({"shared": True, "reviewFlags": True})
                 return
             try:
                 name = reviewer_name(params["reviewer"][0])
@@ -407,7 +411,11 @@ def serve_viewer(viewer, dataset_path, plot_root, plots, port, score_db):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--plots", type=Path, required=True, help="Existing PNG directory on Lonestar6")
+    parser.add_argument(
+        "--plots", type=Path,
+        default=Path("/work/11161/kanyuni/ls6/quassiQ_project/vi_split_plots"),
+        help="Existing split or composite PNG directory on Lonestar6",
+    )
     parser.add_argument("--redshift-csv", type=Path, required=True, help="Catalog with TARGETID and Z")
     parser.add_argument("--latent-csv", type=Path, required=True, help="Epoch table with TARGETID and Latent1, …")
     parser.add_argument("--subset-csv", type=Path, help="Restrict the viewer and spread calculation to these TARGETIDs")
@@ -437,11 +445,19 @@ def main():
     ):
         parser.error("Choose separate files for the inputs, dataset JSON, and spread CSV.")
     try:
-        plots = index_plots(args.plots)
+        split = (args.plots / "spectra").is_dir()
+        plots = index_plots(args.plots, "spectra" if split else None)
         eligible = read_subset(args.subset_csv) if args.subset_csv else plots.keys()
         plots = {target_id: files for target_id, files in plots.items() if target_id in eligible}
         if not plots:
             raise ValueError("No indexed plots match the subset.")
+        diagnostics = {}
+        if split:
+            for target_id, by_observation in index_plots(args.plots, "diagnostics", allow_empty=True).items():
+                if target_id in plots:
+                    diagnostics[target_id] = {
+                        key: path for key, path in by_observation.items() if key in plots[target_id]
+                    }
         redshifts = read_redshifts(args.redshift_csv, plots)
         columns, latents = read_latent_ranges(args.latent_csv, eligible)
         dataset = {
@@ -450,6 +466,7 @@ def main():
             "targets": {
                 target_id: {
                     "plots": observations,
+                    **({"diagnostics": diagnostics[target_id]} if diagnostics.get(target_id) else {}),
                     "z": redshifts.get(target_id),
                     "latents": latents.get(target_id, {}),
                 }
@@ -460,12 +477,12 @@ def main():
         if args.spread_csv:
             write_spreads(args.spread_csv, columns, latents)
             print(f"Wrote {args.spread_csv} with {len(latents):,} targets.")
-        plot_count = sum(len(observations) for observations in plots.values())
+        plot_count = sum(len(observations) for index in (plots, diagnostics) for observations in index.values())
         matched_latents = sum(bool(latents.get(target_id)) for target_id in plots)
         print(f"Wrote {args.output} with {len(plots):,} targets and {plot_count:,} PNGs.")
         print(f"Matched redshift for {len(redshifts):,} targets and latent spreads for {matched_latents:,} targets.")
         if args.serve:
-            serve_viewer(args.viewer, args.output, args.plots, plots, args.port, score_db)
+            serve_viewer(args.viewer, args.output, args.plots, plots, args.port, score_db, diagnostics=diagnostics)
     except (OSError, UnicodeError, ValueError, csv.Error) as error:
         parser.exit(1, f"{error}\n")
 

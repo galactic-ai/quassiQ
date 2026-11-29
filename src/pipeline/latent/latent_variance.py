@@ -58,7 +58,7 @@ def compute_statistics(catalog, latent):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--catalog', type=Path,
-                   default=ROOT / 'quality_cut/CLQ_candidates_7days_merged.csv')
+                   default= '/work/10579/prisha/ls6/desi_project/final_subset.csv')
     p.add_argument('--latent-csv', type=Path,
                    default= '/work/10579/prisha/ls6/desi_project/latent_info.csv')
     p.add_argument('--output-dir', type=Path, default=OUT)
