@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the current quassiQ VI composite PNGs into spectra and diagnostics PNGs."""
+"""Build viewer-ready spectra and diagnostics from the original quassiQ VI PNGs."""
 
 import argparse
 import csv
@@ -21,11 +21,120 @@ ROW_FRAMES = ((22, 234), (273, 485), (525, 737), (776, 988), (1028, 1240))
 SPECTRA_AXES = ((0, 0), (0, 1), (1, 0), (1, 1))
 COMMON_DIAGNOSTICS = ((2, 0), (2, 2), (3, 2))
 PAIR_DIAGNOSTICS = ((0, 2), (0, 3), (1, 2), (1, 3), (4, 2), (4, 3))
+ALL_OBS_COLUMNS = ((80, 640), (770, 1310), (1450, 1990))
+ALL_OBS_ROWS = ((30, 320), (373, 664), (716, 1007), (1060, 1350))
+ALL_OBS_DIAGNOSTICS = ((2, 0), (2, 2), (3, 2))
+
+
+def stack_rows(rows, padding):
+    width = max(row.width for row in rows)
+    height = sum(row.height for row in rows) + padding * (len(rows) - 1)
+    figure = Image.new("RGB", (width, height), "white")
+    top = 0
+    for row in rows:
+        figure.paste(row, ((width - row.width) // 2, top))
+        top += row.height + padding
+    return figure
+
+
+def combine_panels(panels, padding):
+    width = sum(panel.width for panel in panels) + padding * (len(panels) - 1)
+    row = Image.new("RGB", (width, max(panel.height for panel in panels)), "white")
+    left = 0
+    for panel in panels:
+        row.paste(panel, (left, 0))
+        left += panel.width + padding
+    return row
+
+
+def has_frames(gray, x, y, column_frames, row_frames, required):
+    pixels = gray.load()
+    for row, col in required:
+        left, right = column_frames[col]
+        columns = [x(left + step * (right - left) / 32) for step in range(33)]
+        for spine in row_frames[row]:
+            if not any(
+                sum(pixels[column, line] < 180 for column in columns) >= 28
+                for line in range(max(0, y(spine - 12)), min(gray.height, y(spine + 12) + 1))
+            ):
+                return False
+    return True
+
+
+def split_all_observations(source, gray):
+    """Recognize the three-column All observations layout before cropping it."""
+    def x(value):
+        return round(source.width * value / 2048)
+
+    def y(value):
+        return round(source.height * value / 1706)
+
+    def crop(left, top, right, bottom):
+        return source.crop((x(left), y(top), x(right), y(bottom)))
+
+    required = SPECTRA_AXES + ALL_OBS_DIAGNOSTICS
+    if not has_frames(gray, x, y, ALL_OBS_COLUMNS, ALL_OBS_ROWS, required):
+        return None
+
+    spectra = Image.new("RGB", (x(1360), y(708)), "white")
+    spectra.paste(crop(0, 0, 1360, 693))
+    # Keep the wavelength label without taking the next panel's title.
+    spectra.paste(crop(850, 693, 1260, 708), (x(850), y(693)))
+    padding = max(1, y(8))
+    top_row = combine_panels([crop(0, 693, 704, 1052), crop(1358, 693, 2048, 1038)], padding)
+    diagnostics = stack_rows([top_row, crop(1296, 1038, 2048, 1400)], padding)
+    return spectra, diagnostics
+
+
+def split_by_frames(source, gray, is_pair):
+    """Find shifted axis frames in the current grid or the older 4×3 grid."""
+    width, height = source.size
+    pixels = gray.load()
+    layouts = [
+        (5, 4, COMMON_DIAGNOSTICS, PAIR_DIAGNOSTICS),
+        (4, 3, ((2, 0), (2, 2)), ((0, 2), (1, 2), (3, 2))),
+    ]
+    if not is_pair:
+        layouts.insert(0, (5, 3, ALL_OBS_DIAGNOSTICS, ()))
+    for row_count, column_count, common, pair in layouts:
+        cell_width = width / column_count
+        cell_height = height / row_count
+        required = SPECTRA_AXES + common + (pair if is_pair else ())
+        panels = {}
+        for row, col in required:
+            columns = [round((col + 0.25 + step * 0.58 / 20) * cell_width) for step in range(21)]
+            row_top = round(row * cell_height)
+            row_bottom = min(height, round((row + 1.04) * cell_height))
+            spines = [
+                line for line in range(row_top, row_bottom)
+                if sum(pixels[column, line] < 180 for column in columns) >= 19
+            ]
+            if not spines or spines[-1] - spines[0] < cell_height * 0.5:
+                break
+            # Keep titles, tick labels and wavelength labels around the detected frame.
+            top = max(row_top, spines[0] - round(cell_height * 0.09))
+            bottom = min(row_bottom, spines[-1] + round(cell_height * 0.14))
+            left = round(col * cell_width)
+            right = round((col + 1) * cell_width)
+            panels[row, col] = source.crop((left, top, right, bottom))
+        if len(panels) != len(required):
+            continue
+        pad = max(1, height // 160)
+        spectra = stack_rows([combine_panels([panels[row, 0], panels[row, 1]], pad) for row in range(2)], pad)
+        diagnostic_rows = []
+        for row in range(row_count):
+            cells = [panels[row, col] for r, col in (*common, *pair) if r == row and (r, col) in panels]
+            if cells:
+                diagnostic_rows.append(combine_panels(cells, pad))
+        return spectra, stack_rows(diagnostic_rows, pad)
+    raise ValueError("Could not locate the spectra and diagnostic panels in the supported layouts")
 
 
 def split_figure(source, is_pair):
     """Return the two figures at native pixel resolution."""
     width, height = source.size
+    if width < 320 or height < 240:
+        raise ValueError("Source PNG is too small to identify and split the plot panels")
 
     def x(value):
         return round(width * value / REFERENCE_WIDTH)
@@ -37,20 +146,15 @@ def split_figure(source, is_pair):
         return source.crop((x(left), y(top), x(right), y(bottom)))
 
     gray = source.convert("L")
-    pixels = gray.load()
+    if not is_pair:
+        all_obs = split_all_observations(source, gray)
+        if all_obs is not None:
+            return all_obs
     required_axes = SPECTRA_AXES + COMMON_DIAGNOSTICS
     if is_pair:
         required_axes += PAIR_DIAGNOSTICS
-    for row, col in required_axes:
-        left, right = COLUMN_FRAMES[col]
-        columns = [x(left + step * (right - left) / 32) for step in range(33)]
-        for spine in ROW_FRAMES[row]:
-            # A subplot border is dark across most of the axis width.
-            if not any(
-                sum(pixels[column, line] < 180 for column in columns) >= 28
-                for line in range(max(0, y(spine - 12)), min(height, y(spine + 12) + 1))
-            ):
-                raise ValueError(f"Unexpected panel layout at row {row + 1}, column {col + 1}")
+    if not has_frames(gray, x, y, COLUMN_FRAMES, ROW_FRAMES, required_axes):
+        return split_by_frames(source, gray, is_pair)
 
     spectra = Image.new("RGB", (x(1024), y(522)), "white")
     spectra.paste(crop(0, 0, 1024, 502))
@@ -71,17 +175,7 @@ def split_figure(source, is_pair):
             *rows,
         ]
 
-    padding = max(1, y(8))
-    diagnostics = Image.new(
-        "RGB",
-        (max(row.width for row in rows), sum(row.height for row in rows) + padding * (len(rows) - 1)),
-        "white",
-    )
-    top = 0
-    for row in rows:
-        diagnostics.paste(row, ((diagnostics.width - row.width) // 2, top))
-        top += row.height + padding
-    return spectra, diagnostics
+    return spectra, stack_rows(rows, max(1, y(8)))
 
 
 def save_png(figure, destination):
@@ -108,7 +202,12 @@ def process_plot(item, output, overwrite):
             rgba = img.convert("RGBA")
             white = Image.new("RGB", img.size, "white")
             white.paste(rgba, mask=rgba.getchannel("A"))
-        spectra, diagnostics = split_figure(white, is_pair="_" in observation and observation != "all_obs")
+        try:
+            spectra, diagnostics = split_figure(white, is_pair="_" in observation and observation != "all_obs")
+        except ValueError as error:
+            # Keep the original visible when its panel boundaries cannot be identified.
+            save_png(white, spectra_path)
+            return "composite", f"{source}: {error}. Kept the full original plot."
         save_png(spectra, spectra_path)
         save_png(diagnostics, diagnostics_path)
     except (OSError, ValueError) as error:
@@ -172,7 +271,7 @@ def main():
 
     print(f"Processing {len(plots):,} observation PNGs with {args.workers} worker(s).", flush=True)
     items = ((path, target, observation) for (target, observation), path in sorted(plots.items()))
-    counts = {"written": 0, "skipped": 0, "failed": 0}
+    counts = {"written": 0, "composite": 0, "skipped": 0, "failed": 0}
     run = partial(process_plot, output=output, overwrite=args.overwrite)
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for index, (status, error) in enumerate(pool.map(run, items, chunksize=4), 1):
@@ -181,7 +280,10 @@ def main():
                 print(error, flush=True)
             if index % 250 == 0:
                 print(f"Processed {index:,}/{len(plots):,} PNGs", flush=True)
-    print(f"Observations: {counts['written']:,} written, {counts['skipped']:,} skipped, {counts['failed']:,} failed.")
+    print(
+        f"Observations: {counts['written']:,} split, {counts['composite']:,} kept as full plots, "
+        f"{counts['skipped']:,} skipped, {counts['failed']:,} failed."
+    )
     return int(bool(counts["failed"] or missing))
 
 
