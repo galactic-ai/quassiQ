@@ -26,3 +26,5 @@ env/
 
 *.pdf
 *.png
+*.json
+*.sqlite3
