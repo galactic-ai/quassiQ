@@ -23,3 +23,6 @@ env/
 #latent/
 *.csv
 /src/pipeline/clq_nsigma_results/
+
+*.pdf
+*.png
