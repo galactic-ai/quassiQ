@@ -77,9 +77,8 @@
   .range label { margin-top: .55rem; }
   .latent-filter { margin: .9rem 0 0; padding: .55rem .65rem .65rem; border: 1px solid var(--line); border-radius: 8px; }
   .latent-filter legend { padding: 0 .25rem; font-weight: 650; }
-  .latent-options { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
-  .latent-options label { margin: .2rem 0 0; font-weight: 500; }
-  .latent-options input { padding: .3rem .4rem; }
+  .latent-bounds { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1fr)); gap: .35rem; align-items: center; }
+  .latent-bounds input { padding: .3rem .4rem; }
   #open-latents { margin-top: .5rem; font-size: .85rem; }
   .sample-form .sample-size-label { margin-top: 0; }
   .sample-controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
@@ -109,6 +108,7 @@
   .review-flags { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
   .review-flags button { font-size: .84rem; }
   .review-flags button[aria-pressed="true"] { background: var(--accent); font-weight: 650; }
+  .review-flags button[data-saving] { opacity: .7; }
   .latent-panel { padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
   .latent-panel summary { cursor: pointer; font-weight: 650; }
   .latent-panel table { margin-top: .5rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -154,6 +154,11 @@
   .analysis-controls { display: flex; gap: .55rem .8rem; align-items: end; flex-wrap: wrap; margin: .65rem 0; }
   .analysis-controls label { display: grid; gap: .25rem; font-weight: 650; }
   .analysis-controls select { font-weight: 400; }
+  .analysis-score-filters, .analysis-table-pages { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+  .analysis-table-wrap { overflow: auto; margin: .6rem 0; }
+  .analysis-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .analysis-table th, .analysis-table td { padding: .35rem .55rem; border-bottom: 1px solid var(--line); text-align: right; }
+  .analysis-table th:first-child, .analysis-table td:first-child { text-align: left; }
   .analysis-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: .75rem; margin-top: .75rem; }
   .analysis-chart { margin: 0; padding: .8rem; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
   .analysis-chart figcaption { font-weight: 650; margin-bottom: .6rem; }
@@ -161,7 +166,7 @@
   .chart-legend { list-style: none; margin: 0; padding: 0; font-size: .85rem; }
   .chart-legend li { display: flex; align-items: center; gap: .45rem; }
   .chart-swatch { width: .65rem; height: .65rem; border-radius: 2px; flex: none; }
-  .score-bar-row { display: grid; grid-template-columns: 2rem 1fr 2.25rem; gap: .4rem; align-items: center; font-size: .86rem; font-variant-numeric: tabular-nums; }
+  .score-bar-row { display: grid; grid-template-columns: 3.5rem 1fr 2.25rem; gap: .4rem; align-items: center; font-size: .86rem; font-variant-numeric: tabular-nums; }
   .score-bar-track { background: #eef0f4; height: .7rem; border-radius: 3px; overflow: hidden; }
   .score-bar-fill { display: block; height: 100%; background: var(--ink); }
   @media (max-width: 760px) {
@@ -179,6 +184,7 @@
     <button id="open-catalog" type="button">Load redshift CSV</button>
     <button id="import-scores" type="button" disabled>Import scores CSV</button>
     <button id="export-scores" type="button" class="primary" disabled>Export scores</button>
+    <button id="export-flagged" type="button" disabled>Export flagged targets</button>
     <input id="plot-folder" type="file" webkitdirectory multiple hidden>
     <input id="catalog-file" type="file" accept=".csv,text/csv" hidden>
     <input id="score-file" type="file" accept=".csv,text/csv" hidden>
@@ -206,7 +212,7 @@
     <p class="hint" id="catalog-status" role="status">Load a CSV with TARGETID and Z to filter by redshift.</p>
     <fieldset class="latent-filter">
       <legend>Latent spread</legend>
-      <div id="latent-options" class="latent-options"></div>
+      <div id="latent-options" class="latent-bounds"></div>
       <label for="spread-mode">Match cutoffs</label>
       <select id="spread-mode" disabled>
         <option value="any">Any entered cutoff</option>
@@ -290,7 +296,9 @@
         <button type="button" data-flag="reconstruction-error" aria-pressed="false">Reconstruction error</button>
         <button type="button" data-flag="continuum-offset" aria-pressed="false">Continuum offset</button>
         <button type="button" data-flag="lya" aria-pressed="false">Lyα</button>
+        <button type="button" data-flag="tentative" aria-pressed="false">Tentative</button>
         <button type="button" data-flag="intermediate-clq" aria-pressed="false">Intermediate CLQ</button>
+        <button type="button" data-flag="clq-in-normalized" aria-pressed="false">CLQ in normalized</button>
         <button type="button" data-flag="exceptional-clq" aria-pressed="false">Exceptional CLQ example</button>
       </div>
     </div>
@@ -303,9 +311,14 @@
       </table>
     </details>
     <div class="observations" id="observations" aria-label="Observation plots" hidden></div>
+    <div class="observations" id="plot-views" role="group" aria-label="Plot view" hidden>
+      <button id="show-spectra" type="button" aria-pressed="true">Spectra</button>
+      <button id="show-diagnostics" type="button" aria-pressed="false">Diagnostics</button>
+    </div>
     <div class="empty" id="empty">
       <h2 id="empty-title">Open a plots folder</h2>
       <p id="empty-detail">The selected PNG will appear here.</p>
+      <button id="retry-plot" type="button" hidden>Retry plot</button>
     </div>
     <div class="plot-area" id="plot-area" hidden>
       <img id="plot" alt="">
@@ -323,7 +336,8 @@
       <label>Scores
         <select id="analysis-reviewers">
           <option value="mine">My scores</option>
-          <option id="analysis-team-option" value="team" disabled>Team scores · lowest per target</option>
+          <option id="analysis-team-option" value="team" disabled>Team average</option>
+          <optgroup id="analysis-named-reviewers" label="Individual reviewers"></optgroup>
         </select>
       </label>
       <button id="refresh-analysis" type="button">Refresh scores</button>
@@ -331,9 +345,21 @@
       <button id="export-analysis-summary" type="button" disabled>Download counts CSV</button>
       <button id="export-analysis-png" type="button" disabled>Download figure PNGs (ZIP)</button>
     </div>
+    <div id="analysis-score-filters" class="analysis-score-filters" role="group" aria-label="Filter by score"></div>
     <p class="hint" id="analysis-status" role="status"></p>
     <p class="hint" id="figure-export-status" role="status"></p>
     <div class="analysis-charts" id="analysis-charts"></div>
+    <div id="analysis-table-wrap" class="analysis-table-wrap" hidden>
+      <table class="analysis-table" aria-label="Target IDs, scores, and latent spreads">
+        <thead id="analysis-table-head"></thead>
+        <tbody id="analysis-table-body"></tbody>
+      </table>
+    </div>
+    <div id="analysis-table-pages" class="analysis-table-pages" hidden>
+      <button id="analysis-table-prev" type="button">Previous targets</button>
+      <span id="analysis-table-page" class="hint"></span>
+      <button id="analysis-table-next" type="button">Next targets</button>
+    </div>
   </section>
 </main>
 <script>
@@ -378,6 +404,7 @@
   let reviewerReady = false;
   let scoringReady = false;
   let sharedScores = false;
+  let flagsAvailable = true;
   let savingScore = false;
   let reviewerRequest = 0;
   let othersRequest = 0;
@@ -386,6 +413,8 @@
   let plotSourceChanged = false;
 
   let plotsByTarget = new Map();
+  let diagnosticsByTarget = new Map();
+  let showDiagnostics = false;
   let redshiftByTarget = new Map();
   let matchingIds = [];
   let visibleIds = [];
@@ -393,6 +422,8 @@
   let selectedId = "";
   let selectedFile = null;
   let plotUrl = "";
+  let plotLoad = 0;
+  let plotFailed = false;
   let fullSize = false;
   let catalogLoad = 0;
   let latentLoad = 0;
@@ -429,8 +460,11 @@
     if (location.protocol !== "file:") {
       try {
         const response = await fetch("./api/scores", {cache: "no-store"});
-        if (response.ok) sharedScores = (await response.json()).shared === true;
-        else if (response.status !== 404) throw new Error();
+        if (response.ok) {
+          const capabilities = await response.json();
+          sharedScores = capabilities.shared === true;
+          flagsAvailable = !sharedScores || capabilities.reviewFlags === true;
+        } else if (response.status !== 404) throw new Error();
       } catch {
         mode.textContent = "Score server unavailable. Reload to reconnect.";
         return;
@@ -438,10 +472,19 @@
     }
     scoringReady = true;
     mode.textContent = sharedScores ? "Shared scores" : "Scores saved in this browser only";
+    if (!flagsAvailable) {
+      mode.textContent += " · To use flags, restart the viewer with the updated build_vi_dataset.py.";
+    }
     byId("export-previous-scores").hidden = !sharedScores || !readBrowserScores(defaultReviewer).size;
     const name = getBrowserValue(reviewerKey) || (sharedScores ? "" : defaultReviewer);
     if (name) await selectReviewer(name);
-    else renderScore();
+    else {
+      if (sharedScores) {
+        byId("analysis-team-option").disabled = false;
+        analysisReviewers.value = "team";
+      }
+      renderScore();
+    }
   }
 
   async function selectReviewer(name) {
@@ -456,8 +499,8 @@
     showOthers.checked = false;
     reviewerReady = false;
     scores = new Map();
-    refreshReviewedTargets();
     renderScore("Loading your reviews…");
+    refreshReviewedTargets();
     refreshOtherScores();
     const request = ++reviewerRequest;
     try {
@@ -477,6 +520,8 @@
     return JSON.stringify([reviewer.toLowerCase(), selectedId]);
   }
 
+  let pendingFlag = null;
+
   function renderScore(message = "") {
     const entry = scores.get(selectedId);
     const enabled = reviewerReady && Boolean(selectedId) && !savingScore;
@@ -486,13 +531,18 @@
       control.setAttribute("aria-pressed", String(Number(control.dataset.score) === entry?.score));
     }
     for (const control of flagButtons) {
-      control.disabled = !enabled;
-      control.setAttribute("aria-pressed", String(entry?.flags?.includes(control.dataset.flag) ?? false));
+      control.disabled = !enabled || !flagsAvailable;
+      const flag = control.dataset.flag;
+      const pending = pendingFlag?.targetId === selectedId && pendingFlag?.reviewer === reviewer
+        && pendingFlag?.name === flag;
+      control.toggleAttribute("data-saving", pending);
+      control.setAttribute("aria-pressed", String(pending ? pendingFlag.enabled : (entry?.flags?.includes(flag) ?? false)));
     }
     byId("clear-score").hidden = entry?.score == null;
     byId("clear-score").disabled = !enabled;
     byId("export-scores").disabled = !reviewerReady || !scores.size;
-    flagFilter.disabled = !reviewerReady;
+    byId("export-flagged").disabled = !reviewerReady || !Array.from(scores.values()).some(hasReviewFlags);
+    flagFilter.disabled = !reviewerReady || !flagsAvailable;
     importControl.disabled = !reviewerReady || savingScore;
     showOthers.disabled = !reviewerReady || !selectedId;
     reviewNotes.disabled = !enabled;
@@ -512,12 +562,18 @@
       ? selectedObservation : scores.get(id)?.observation || selectedObservation;
     const request = reviewerRequest;
     let entry;
+    let failure = "";
     savingScore = true;
+    if (flag) pendingFlag = {...flag, targetId: id, reviewer: name};
     renderScore("Saving…");
     try {
       if (sharedScores) {
         const change = flag ? {flag} : {score, notes};
         ({entry} = await scoreRequest(null, {reviewer: name, targetId: id, observation, ...change}));
+        if (flag && (entry === null ? flag.enabled : !Array.isArray(entry?.flags) ||
+          entry.flags.includes(flag.name) !== flag.enabled)) {
+          throw new Error("The server did not confirm the flag change. Restart it with the updated build_vi_dataset.py.");
+        }
       } else {
         const updated = readBrowserScores(name);
         const previous = updated.get(id);
@@ -539,19 +595,18 @@
       if (request !== reviewerRequest) return;
       if (entry) scores.set(id, entry);
       else scores.delete(id);
-      refreshReviewedTargets();
+      if (flag) refreshReviewedTargets();
+      else renderTargets();
       if (!analysisPanel.hidden) refreshAnalysis();
     } catch (error) {
       if (request === reviewerRequest && id === selectedId) {
-        savingScore = false;
-        renderScore((flag ? "Could not save flag. " : "Could not save review. ") + error.message);
+        const action = flag ? "Could not save flag." : "Could not save review.";
+        failure = action + " " + error.message;
       }
-      return;
     } finally {
-      if (savingScore) {
-        savingScore = false;
-        renderScore();
-      }
+      savingScore = false;
+      pendingFlag = null;
+      renderScore(failure);
     }
   }
 
@@ -672,12 +727,17 @@
     return (entry.flags ?? []).map((flag) => flagLabels.get(flag) ?? flag).join(" | ");
   }
 
-  function exportScores(entries, name) {
+  function hasReviewFlags(entry) {
+    return (entry.flags?.length ?? 0) > 0;
+  }
+
+  function exportScores(entries, name, {flaggedOnly = false} = {}) {
     const rows = [["TARGETID", "Score", "Observation", "ReviewedAt", "Reviewer", "Notes", "Flags"]];
     for (const [id, entry] of entries) {
+      if (flaggedOnly && !hasReviewFlags(entry)) continue;
       rows.push([id, entry.score, entry.observation, entry.reviewedAt, name, entry.notes, reviewFlagText(entry)]);
     }
-    downloadCsv("quassiq-vi-scores.csv", rows);
+    downloadCsv(flaggedOnly ? "quassiq-vi-flagged.csv" : "quassiq-vi-scores.csv", rows);
   }
 
   function downloadCsv(filename, rows) {
@@ -710,37 +770,71 @@
   const analysisPanel = byId("analysis-panel");
   const analysisCohort = byId("analysis-cohort");
   const analysisReviewers = byId("analysis-reviewers");
-  let teamScores = new Map();
+  let analysisScores = new Map();
   let analysisRequest = 0;
   let analysisBusy = false;
   let analysisExportBusy = false;
   let analysisError = "";
+  const selectedAnalysisScores = new Set();
+  let analysisTablePage = 0;
 
   function spreadForTarget(targetId, name) {
     const range = latentByTarget.get(targetId)?.[name];
     return range?.[2] ?? (range ? range[1] - range[0] : NaN);
   }
 
+  function spreadBounds() {
+    const bounds = [];
+    let invalid = false;
+    for (const [name, {lower, upper}] of cutoffFields) {
+      const lowerValue = lower.value === "" ? null : lower.valueAsNumber;
+      const upperValue = upper.value === "" ? null : upper.valueAsNumber;
+      const invalidRange = lowerValue !== null && upperValue !== null && lowerValue >= upperValue;
+      for (const input of [lower, upper]) {
+        const invalidInput = !input.validity.valid || invalidRange;
+        input.setAttribute("aria-invalid", String(invalidInput));
+        invalid ||= invalidInput;
+      }
+      if (lowerValue !== null || upperValue !== null) bounds.push([name, lowerValue, upperValue]);
+    }
+    return {bounds, invalid};
+  }
+
+  function passesSpread(id, [name, lower, upper]) {
+    const spread = spreadForTarget(id, name);
+    return Number.isFinite(spread) && (lower === null || spread > lower) && (upper === null || spread < upper);
+  }
+
+  function spreadLabel([name, lower, upper]) {
+    const label = "Latent " + name.slice(6) + " spread";
+    if (lower === null) return label + " < " + upper;
+    if (upper === null) return label + " > " + lower;
+    return lower + " < " + label + " < " + upper;
+  }
+
   function analysisResults() {
     const ids = analysisCohort.value === "sample" && activeSample ? activeSample.ids : matchingIds;
-    const useTeam = analysisReviewers.value === "team";
-    const rows = ids.map((id) => {
-      const entry = useTeam ? teamScores.get(id) : scores.get(id);
+    const useMine = analysisReviewers.value === "mine";
+    const source = useMine ? reviewer : analysisReviewers.selectedOptions[0]?.textContent ?? "";
+    const selectedScores = useMine ? scores : analysisScores;
+    const cohort = ids.map((id) => {
+      const entry = selectedScores.get(id);
       const score = entry?.score;
       const isScored = Number.isFinite(score) && score >= 1 && score <= 5;
       const bin = !isScored ? -1 : score < 3 ? 0 : score < 4 ? 1 : 2;
       return {id, score: isScored ? score : null, bin, count: isScored ? entry.reviewCount ?? 1 : 0};
     });
-    const cuts = Array.from(cutoffFields).filter(([, input]) => input.value !== "" && input.validity.valid)
-      .map(([name, input]) => [name, input.valueAsNumber]);
+    const rows = selectedAnalysisScores.size ? cohort.filter(({score}) => selectedAnalysisScores.has(score)) : cohort;
+    const {bounds: cuts, invalid} = spreadBounds();
+    const columns = cuts.length && !invalid ? cuts.map(([name]) => name) : [...cutoffFields.keys()];
     const groups = [{label: "All selected targets", rows}];
-    for (const [name, cutoff] of cuts) {
+    for (const cut of cuts) {
       groups.push({
-        label: "Latent " + name.slice(6) + " > " + cutoff,
-        rows: rows.filter((row) => spreadForTarget(row.id, name) > cutoff),
+        label: spreadLabel(cut),
+        rows: rows.filter((row) => passesSpread(row.id, cut)),
       });
     }
-    return {rows, groups, cuts, useTeam};
+    return {rows, groups, cuts, columns, source, cohort};
   }
 
   function scoreBinCounts(rows) {
@@ -799,9 +893,13 @@
   function exactScoreCounts(rows) {
     const counts = new Map(scoreSteps.map((score) => [score, 0]));
     for (const {score} of rows) {
-      if (counts.has(score)) counts.set(score, counts.get(score) + 1);
+      if (score !== null) counts.set(score, (counts.get(score) ?? 0) + 1);
     }
-    return counts;
+    return new Map([...counts].sort(([a], [b]) => a - b));
+  }
+
+  function displayScore(score) {
+    return String(Number(score.toFixed(3)));
   }
 
   function scoreBars(rows) {
@@ -818,10 +916,71 @@
       fill.className = "score-bar-fill";
       fill.style.width = (100 * count / max) + "%";
       track.append(fill);
-      row.append(document.createTextNode(String(score)), track, document.createTextNode(String(count)));
+      row.append(document.createTextNode(displayScore(score)), track, document.createTextNode(String(count)));
       figure.append(row);
     }
     return figure;
+  }
+
+  function renderAnalysisScoreFilters(cohort) {
+    const controls = byId("analysis-score-filters");
+    const values = new Set([...scoreSteps, ...cohort.map(({score}) => score), ...selectedAnalysisScores]);
+    const available = [...values].filter((score) => score !== null).sort((a, b) => a - b);
+    available.push(null);
+    const active = document.activeElement;
+    const focusedIndex = Array.from(controls.children).indexOf(active);
+    const reset = button("All scores", !selectedAnalysisScores.size, () => {
+      selectedAnalysisScores.clear();
+      analysisTablePage = 0;
+      renderAnalysis();
+    });
+    controls.replaceChildren(reset, ...available.map((score) =>
+      button(score === null ? "Unscored" : displayScore(score), selectedAnalysisScores.has(score), () => {
+        if (selectedAnalysisScores.has(score)) selectedAnalysisScores.delete(score);
+        else selectedAnalysisScores.add(score);
+        analysisTablePage = 0;
+        renderAnalysis();
+      })
+    ));
+    if (focusedIndex >= 0) (controls.children[focusedIndex] ?? reset).focus();
+  }
+
+  function renderAnalysisTable(rows, columns) {
+    const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+    analysisTablePage = Math.min(Math.max(0, analysisTablePage), pages - 1);
+    const start = analysisTablePage * pageSize;
+    byId("analysis-table-wrap").hidden = !rows.length;
+    byId("analysis-table-pages").hidden = pages <= 1;
+    byId("analysis-table-prev").disabled = analysisTablePage === 0;
+    byId("analysis-table-next").disabled = analysisTablePage === pages - 1;
+    byId("analysis-table-page").textContent = (start + 1) + "–" + Math.min(start + pageSize, rows.length) + " of " + rows.length;
+    const header = document.createElement("tr");
+    for (const label of ["TARGETID", "Score", ...columns.map((name) => "Latent " + name.slice(6) + " spread")]) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      header.append(cell);
+    }
+    byId("analysis-table-head").replaceChildren(header);
+    const body = document.createDocumentFragment();
+    for (const {id, score} of rows.slice(start, start + pageSize)) {
+      const row = document.createElement("tr");
+      const target = document.createElement("th");
+      target.scope = "row";
+      target.textContent = id;
+      row.append(target);
+      const values = [score === null ? "—" : displayScore(score), ...columns.map((name) => {
+        const spread = spreadForTarget(id, name);
+        return Number.isFinite(spread) ? Number(spread.toPrecision(6)) : "—";
+      })];
+      for (const value of values) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    byId("analysis-table-body").replaceChildren(body);
   }
 
   function renderAnalysis() {
@@ -831,30 +990,35 @@
     byId("analysis-team-option").disabled = !sharedScores;
     const charts = byId("analysis-charts");
     const status = byId("analysis-status");
-    const {rows, groups, useTeam} = analysisResults();
+    const {rows, groups, columns, source, cohort} = analysisResults();
     const waiting = analysisBusy || Boolean(analysisError);
     byId("export-analysis").disabled = byId("export-analysis-summary").disabled = waiting || !rows.length;
     byId("export-analysis-png").disabled = waiting || !rows.length || analysisExportBusy;
     byId("refresh-analysis").disabled = analysisBusy;
     charts.replaceChildren();
+    byId("analysis-score-filters").hidden = waiting;
+    renderAnalysisTable(waiting ? [] : rows, columns);
     if (waiting) {
       status.textContent = analysisError || "Loading saved scores…";
       return;
     }
+    renderAnalysisScoreFilters(cohort);
     const scored = rows.filter(({score}) => score !== null).length;
-    const source = useTeam ? "Team scores use the lowest score for each target."
-      : reviewerReady ? "Scores for " + reviewer + "." : "Choose your reviewer name in Inspection to load your scores.";
-    status.textContent = scored + " of " + rows.length + " targets scored. " + source
+    const scope = analysisReviewers.value === "team" ? "Team averages use the available scores for each target."
+      : analysisReviewers.value !== "mine" || reviewerReady ? "Scores for " + source + "."
+      : "Choose your reviewer name in Inspection to load your scores.";
+    status.textContent = (selectedAnalysisScores.size ? rows.length + " of " + cohort.length + " targets match the score filter. " : "")
+      + scored + " of " + rows.length + " targets scored. " + scope
       + (groups.length > 1 ? " A target can appear in multiple latent charts." : "");
-    if (!rows.length) return;
     charts.append(scorePie(groups[0]), scoreBars(rows), ...groups.slice(1).map(scorePie));
   }
 
   async function refreshAnalysis() {
     const request = ++analysisRequest;
     analysisError = "";
-    const useTeam = analysisReviewers.value === "team";
-    if (!sharedScores || (!useTeam && !reviewerReady)) {
+    const selectedSource = analysisReviewers.value;
+    const activeReviewer = reviewer;
+    if (!sharedScores) {
       analysisBusy = false;
       renderAnalysis();
       return;
@@ -862,16 +1026,28 @@
     analysisBusy = true;
     renderAnalysis();
     try {
-      const data = useTeam ? await scoreRequest(null, null, "/analysis") : await scoreRequest({reviewer});
+      const reviewerKey = selectedSource.startsWith("reviewer:") ? selectedSource.slice(9) : null;
+      const [data, mine] = await Promise.all([
+        scoreRequest(reviewerKey ? {reviewerKey} : null, null, "/analysis"),
+        selectedSource === "mine" && reviewerReady ? scoreRequest({reviewer: activeReviewer}) : null,
+      ]);
       if (request !== analysisRequest) return;
-      if (useTeam) teamScores = new Map(Object.entries(data.targets));
-      else {
-        scores = new Map(Object.entries(data.scores));
+      if (!Array.isArray(data.reviewers)) {
+        throw new Error("Restart the viewer with the updated build_vi_dataset.py to load team averages and reviewer names.");
+      }
+      const namedReviewers = byId("analysis-named-reviewers");
+      namedReviewers.replaceChildren(...data.reviewers.map(({key, name}) => new Option(name, "reviewer:" + key)));
+      analysisReviewers.value = selectedSource;
+      if (!analysisReviewers.value) analysisReviewers.value = "team";
+      analysisScores = new Map(Object.entries(data.targets));
+      if (mine && activeReviewer === reviewer) {
+        scores = new Map(Object.entries(mine.scores));
         refreshReviewedTargets();
         renderScore();
       }
-    } catch {
-      if (request === analysisRequest) analysisError = "Could not load scores. Click Refresh scores to retry.";
+      if (analysisReviewers.value !== selectedSource) return refreshAnalysis();
+    } catch (error) {
+      if (request === analysisRequest) analysisError = error.message;
     } finally {
       if (request === analysisRequest) {
         analysisBusy = false;
@@ -889,13 +1065,12 @@
   }
 
   function exportAnalysis() {
-    const {rows, cuts, useTeam} = analysisResults();
-    const source = useTeam ? "Team minimum" : reviewer;
+    const {rows, columns, source} = analysisResults();
     const csv = [["TARGETID", "Z", "Score", "ScoreBin", "ReviewCount", "ScoreSource",
-      ...cuts.map(([name]) => "SpreadLatent" + name.slice(6))]];
+      ...columns.map((name) => "SpreadLatent" + name.slice(6))]];
     for (const {id, score, bin, count} of rows) {
       csv.push([id, redshiftByTarget.get(id), score, scoreBins[bin]?.label, count, source,
-        ...cuts.map(([name]) => {
+        ...columns.map((name) => {
           const spread = spreadForTarget(id, name);
           return Number.isFinite(spread) ? spread : "";
         })]);
@@ -904,8 +1079,7 @@
   }
 
   function exportAnalysisSummary() {
-    const {rows, groups, useTeam} = analysisResults();
-    const source = useTeam ? "Team minimum" : reviewer;
+    const {rows, groups, source} = analysisResults();
     const csv = [["TargetGroup", "Breakdown", "Score", "Count", "ScoredTargets", "MatchingTargets", "PercentOfScored", "ScoreSource"]];
     for (const group of groups) {
       const counts = scoreBinCounts(group.rows);
@@ -1019,16 +1193,16 @@
       ctx.fillText(String(tick), left - 6, y + 3);
     }
     ctx.textAlign = "center";
-    let index = 0;
-    for (const [score, count] of counts) {
-      const x = left + (index++ + 0.5) * binWidth;
+    const labelEvery = Math.ceil(28 / binWidth);
+    for (const [index, [score, count]] of Array.from(counts).entries()) {
+      const x = left + (index + 0.5) * binWidth;
       const barHeight = plotHeight * count / limit;
       ctx.fillStyle = "#27354f";
       if (count) ctx.fillRect(x - 0.35 * binWidth, bottom - barHeight, 0.7 * binWidth, barHeight);
       ctx.fillStyle = "#111";
       ctx.fillRect(x, bottom, 0.55, 3);
-      ctx.fillText(String(score), x, bottom + 15);
-      if (count) ctx.fillText(String(count), x, bottom - barHeight - 4);
+      if (index % labelEvery === 0) ctx.fillText(displayScore(score), x, bottom + 15);
+      if (count && labelEvery === 1) ctx.fillText(String(count), x, bottom - barHeight - 4);
     }
     ctx.fillText("Score", (left + right) / 2, 253);
     ctx.save();
@@ -1126,7 +1300,13 @@
     if (minZ.value !== "") criteria.push("z-min-" + minZ.value);
     if (maxZ.value !== "") criteria.push("z-max-" + maxZ.value);
     if (cuts.length > 1) criteria.push(spreadMode.value === "all" ? "all" : "any");
-    for (const [name, cutoff] of cuts) criteria.push("L" + name.slice(6) + "-gt-" + cutoff);
+    for (const [name, lower, upper] of cuts) {
+      const label = "L" + name.slice(6);
+      criteria.push(label + (lower === null ? "" : "-gt-" + lower) + (upper === null ? "" : "-lt-" + upper));
+    }
+    if (selectedAnalysisScores.size) {
+      criteria.push("scores-" + [...selectedAnalysisScores].map((score) => score === null ? "unscored" : displayScore(score)).join("-"));
+    }
     const prefix = criteria.length ? criteria.join("_") : "no-cuts";
     const suffix = [sample ? "sample" : "matches", "n-" + matched, "scored-" + scored].join("_");
     const safePrefix = prefix.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 230 - suffix.length);
@@ -1213,17 +1393,31 @@
       for (const name of Object.keys(ranges ?? {})) names.add(name);
     }
     latentOptions.replaceChildren();
+    if (names.size) {
+      for (const title of ["Latent", "Lower", "Upper"]) {
+        const heading = document.createElement("span");
+        heading.className = "hint";
+        heading.textContent = title;
+        latentOptions.append(heading);
+      }
+    }
     for (const name of Array.from(names).sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)))) {
-      const label = document.createElement("label");
-      const control = document.createElement("input");
-      control.type = "number";
-      control.min = "0";
-      control.step = "any";
-      control.placeholder = "Off";
-      control.value = oldFields.get(name)?.value ?? "";
-      label.append(document.createTextNode("Latent " + name.slice(6)), control);
+      const label = document.createElement("span");
+      label.textContent = "Latent " + name.slice(6);
       latentOptions.append(label);
-      cutoffFields.set(name, control);
+      const fields = {};
+      for (const bound of ["lower", "upper"]) {
+        const control = document.createElement("input");
+        control.type = "number";
+        control.min = "0";
+        control.step = "any";
+        control.placeholder = "Off";
+        control.setAttribute("aria-label", label.textContent + " spread " + bound + " limit");
+        control.value = oldFields.get(name)?.[bound].value ?? "";
+        latentOptions.append(control);
+        fields[bound] = control;
+      }
+      cutoffFields.set(name, fields);
     }
     spreadMode.disabled = !names.size;
   }
@@ -1241,17 +1435,24 @@
       if (dataset.version !== 1 || !dataset.targets) throw new Error("Unsupported dataset format");
       const plotBase = new URL(dataset.plotBase, response.url);
       const indexedPlots = new Map();
+      const indexedDiagnostics = new Map();
       const redshifts = new Map();
       const latents = new Map();
       for (const [id, target] of Object.entries(dataset.targets)) {
         const files = new Map(Object.entries(target.plots).map(([key, path]) => [key, new URL(path, plotBase).href]));
         if (!files.size) continue;
         indexedPlots.set(id, files);
+        if (target.diagnostics) {
+          indexedDiagnostics.set(id, new Map(
+            Object.entries(target.diagnostics).map(([key, path]) => [key, new URL(path, plotBase).href])
+          ));
+        }
         if (Number.isFinite(target.z)) redshifts.set(id, target.z);
         latents.set(id, target.latents);
       }
       if (!plotSourceChanged) {
         plotsByTarget = indexedPlots;
+        diagnosticsByTarget = indexedDiagnostics;
         byId("folder-status").textContent = indexedPlots.size.toLocaleString() + " targets loaded automatically";
       }
       if (!latentLoad) setLatentData(latents);
@@ -1355,26 +1556,53 @@
     byId("empty-title").textContent = title;
     byId("empty-detail").textContent = detail;
     byId("empty").hidden = false;
+    byId("retry-plot").hidden = true;
     plotArea.hidden = true;
   }
 
   function clearPlot() {
+    plotLoad++;
+    plotFailed = false;
     if (plotUrl) URL.revokeObjectURL(plotUrl);
     plotUrl = "";
     selectedFile = null;
     plot.removeAttribute("src");
   }
 
-  function showPlot(file, label) {
-    if (file === selectedFile) return;
+  async function showPlot(file, label) {
+    if (file === selectedFile && !plotFailed) return;
     clearPlot();
+    const load = plotLoad;
     selectedFile = file;
     if (typeof file !== "string") plotUrl = URL.createObjectURL(file);
     plot.alt = "Spectrum for " + selectedId + ", " + label;
+    showEmpty("Loading plot…", label);
     plot.src = plotUrl || file;
+    try {
+      await plot.decode();
+    } catch {
+      if (load !== plotLoad) return;
+      plotFailed = true;
+      const fileName = typeof file === "string" ? new URL(file).pathname.split("/").at(-1) : file.name;
+      showEmpty("Could not open this plot", fileName);
+      byId("retry-plot").hidden = false;
+      return;
+    }
+    if (load !== plotLoad) return;
     byId("empty").hidden = true;
     plotArea.hidden = false;
     plotArea.scrollTo(0, 0);
+  }
+
+  function showObservationPlot() {
+    const spectra = plotsByTarget.get(selectedId)?.get(selectedObservation);
+    if (!spectra) return;
+    const diagnostics = diagnosticsByTarget.get(selectedId)?.get(selectedObservation);
+    const useDiagnostics = Boolean(diagnostics) && showDiagnostics;
+    byId("plot-views").hidden = !diagnostics;
+    byId("show-spectra").setAttribute("aria-pressed", String(!useDiagnostics));
+    byId("show-diagnostics").setAttribute("aria-pressed", String(useDiagnostics));
+    showPlot(useDiagnostics ? diagnostics : spectra, observationLabel(selectedObservation));
   }
 
   function renderViewer() {
@@ -1396,6 +1624,7 @@
     meta.hidden = !targetPlots;
     if (!targetPlots) {
       selectedObservation = "";
+      byId("plot-views").hidden = true;
       clearPlot();
       if (plotsByTarget.size) {
         showEmpty("No matching targets", "Change or clear your filters.");
@@ -1414,20 +1643,21 @@
     const zLabel = z === undefined ? "—" : String(z);
     meta.textContent = "z = " + zLabel + "  ·  " + keys.length + (keys.length === 1 ? " plot" : " plots");
 
-    const activeKey = keys.find((key) => targetPlots.get(key) === selectedFile) ?? keys[0];
+    const activeKey = keys.find((key) => targetPlots.get(key) === selectedFile
+      || diagnosticsByTarget.get(selectedId)?.get(key) === selectedFile) ?? keys[0];
     selectedObservation = activeKey;
     for (const key of keys) {
       const label = observationLabel(key);
       const tab = button(label, key === activeKey, () => {
         selectedObservation = key;
-        showPlot(targetPlots.get(key), label);
+        showObservationPlot();
         for (const other of observations.children) {
           other.setAttribute("aria-pressed", String(other === tab));
         }
       });
       observations.append(tab);
     }
-    showPlot(targetPlots.get(activeKey), observationLabel(activeKey));
+    showObservationPlot();
   }
 
   function renderTargets() {
@@ -1494,21 +1724,13 @@
     const max = maxZ.value === "" ? Infinity : maxZ.valueAsNumber;
     const hasRange = minZ.value !== "" || maxZ.value !== "";
     const invalidRedshift = minZ.validity.badInput || maxZ.validity.badInput || min > max;
-    const cuts = [];
-    let invalidSpread = false;
-    for (const [name, input] of cutoffFields) {
-      const cutoff = input.valueAsNumber;
-      const invalid = input.validity.badInput || (input.value !== "" && (!Number.isFinite(cutoff) || cutoff < 0));
-      input.setAttribute("aria-invalid", String(invalid));
-      invalidSpread ||= invalid;
-      if (input.value !== "" && !invalid) cuts.push([name, cutoff]);
-    }
+    const {bounds: cuts, invalid: invalidSpread} = spreadBounds();
     minZ.setAttribute("aria-invalid", String(invalidRedshift));
     maxZ.setAttribute("aria-invalid", String(invalidRedshift));
     if (!spreadMode.disabled) {
       byId("latent-filter-status").textContent = invalidSpread
-        ? "Enter cutoffs of 0 or higher."
-        : "Enter a cutoff for each latent you want to use. Spread must be greater than its cutoff.";
+        ? "Use nonnegative limits with lower < upper."
+        : "A spread must be above the lower limit and below the upper limit. Blank limits are open.";
     }
     matchingIds = invalidRedshift || invalidSpread ? [] : Array.from(plotsByTarget.keys()).filter((id) => {
       const z = redshiftByTarget.get(id);
@@ -1517,10 +1739,8 @@
       const flags = scores.get(id)?.flags ?? [];
       if (flag && !(flag === "any" ? flags.length > 0 : flags.includes(flag))) return false;
       if (!cuts.length) return true;
-      const exceedsCutoff = ([name, cutoff]) => {
-        return spreadForTarget(id, name) > cutoff;
-      };
-      return spreadMode.value === "all" ? cuts.every(exceedsCutoff) : cuts.some(exceedsCutoff);
+      const matches = (cut) => passesSpread(id, cut);
+      return spreadMode.value === "all" ? cuts.every(matches) : cuts.some(matches);
     }).sort();
     byId("clear").disabled = !(query || flag || hasRange || invalidRedshift || invalidSpread || cuts.length || spreadMode.value === "all");
     sampleSize.disabled = drawSample.disabled = matchingIds.length === 0;
@@ -1556,12 +1776,12 @@
   function restoreSample() {
     const sample = readSavedSample();
     if (!sample || !plotsByTarget.size) return;
-    const {query, min, max, mode, cuts, flag = ""} = sample.filters;
-    if (flag && !reviewerReady) {
-      showSampleError("Load your reviews before resuming this sample.");
+    const {query, min, max, mode, cuts, upperCuts = {}, flag = ""} = sample.filters;
+    if (flag && (!reviewerReady || !flagsAvailable)) {
+      showSampleError("Flag filtering and your saved reviews must be available to resume this sample.");
       return;
     }
-    if (((min || max) && minZ.disabled) || Object.keys(cuts).some((name) => !cutoffFields.has(name))) {
+    if (((min || max) && minZ.disabled) || [...Object.keys(cuts), ...Object.keys(upperCuts)].some((name) => !cutoffFields.has(name))) {
       showSampleError("Load the redshift or latent data used for this sample, then resume it.");
       return;
     }
@@ -1574,7 +1794,10 @@
     maxZ.value = max;
     spreadMode.value = mode;
     flagFilter.value = flag;
-    for (const [name, input] of cutoffFields) input.value = cuts[name] ?? "";
+    for (const [name, {lower, upper}] of cutoffFields) {
+      lower.value = cuts[name] ?? "";
+      upper.value = upperCuts[name] ?? "";
+    }
     sampleSize.value = String(sample.ids.length);
     updateFilters();
     const currentMatches = new Set(matchingIds);
@@ -1622,8 +1845,10 @@
       targetId: "",
       filters: {
         query: search.value, min: minZ.value, max: maxZ.value, mode: spreadMode.value, flag: flagFilter.value,
-        cuts: Object.fromEntries(Array.from(cutoffFields).filter(([, input]) => input.value)
-          .map(([name, input]) => [name, input.value])),
+        cuts: Object.fromEntries([...cutoffFields].filter(([, {lower}]) => lower.value)
+          .map(([name, {lower}]) => [name, lower.value])),
+        upperCuts: Object.fromEntries([...cutoffFields].filter(([, {upper}]) => upper.value)
+          .map(([name, {upper}]) => [name, upper.value])),
       },
     });
   });
@@ -1641,7 +1866,10 @@
   plotFolder.addEventListener("change", () => {
     if (!plotFolder.files.length) return;
     plotSourceChanged = true;
-    plotsByTarget = indexPlots(plotFolder.files);
+    const files = Array.from(plotFolder.files);
+    const inDiagnostics = (file) => file.webkitRelativePath.split("/").at(-3) === "diagnostics";
+    plotsByTarget = indexPlots(files.filter((file) => !inDiagnostics(file)));
+    diagnosticsByTarget = indexPlots(files.filter(inDiagnostics));
     const count = Array.from(plotsByTarget.values()).reduce((total, group) => total + group.size, 0);
     byId("folder-status").textContent = count
       ? count + " PNGs loaded from the selected folder."
@@ -1691,9 +1919,10 @@
   spreadMode.addEventListener("change", updateFilters);
   flagFilter.addEventListener("change", updateFilters);
   byId("clear").addEventListener("click", () => {
-    search.value = minZ.value = maxZ.value = flagFilter.value = "";
+    search.value = minZ.value = maxZ.value = "";
     spreadMode.value = "any";
-    for (const input of cutoffFields.values()) input.value = "";
+    flagFilter.value = "";
+    for (const {lower, upper} of cutoffFields.values()) lower.value = upper.value = "";
     updateFilters();
   });
   byId("previous").addEventListener("click", () => selectTarget(visibleIds[visibleIds.indexOf(selectedId) - 1]));
@@ -1730,6 +1959,7 @@
   });
   saveNote.addEventListener("click", () => updateReview(scores.get(selectedId)?.score ?? null));
   byId("export-scores").addEventListener("click", () => exportScores(scores, reviewer));
+  byId("export-flagged").addEventListener("click", () => exportScores(scores, reviewer, {flaggedOnly: true}));
   importControl.addEventListener("click", () => scoreFile.click());
   scoreFile.addEventListener("change", () => {
     const file = scoreFile.files[0];
@@ -1747,12 +1977,32 @@
   });
   byId("show-inspection").addEventListener("click", () => switchView(false));
   byId("show-analysis").addEventListener("click", () => switchView(true));
+  byId("show-spectra").addEventListener("click", () => {
+    showDiagnostics = false;
+    showObservationPlot();
+  });
+  byId("show-diagnostics").addEventListener("click", () => {
+    showDiagnostics = true;
+    showObservationPlot();
+  });
+  byId("analysis-table-prev").addEventListener("click", () => {
+    analysisTablePage--;
+    renderAnalysis();
+  });
+  byId("analysis-table-next").addEventListener("click", () => {
+    analysisTablePage++;
+    renderAnalysis();
+  });
   byId("refresh-analysis").addEventListener("click", refreshAnalysis);
   byId("export-analysis").addEventListener("click", exportAnalysis);
   byId("export-analysis-summary").addEventListener("click", exportAnalysisSummary);
   byId("export-analysis-png").addEventListener("click", exportAnalysisPng);
   analysisCohort.addEventListener("change", renderAnalysis);
-  analysisReviewers.addEventListener("change", refreshAnalysis);
+  analysisReviewers.addEventListener("change", () => {
+    selectedAnalysisScores.clear();
+    analysisTablePage = 0;
+    refreshAnalysis();
+  });
   renderScore();
   Promise.all([setupScoring(), loadDataset()]).then(() => {
     if (!activeSample && !plotSourceChanged) restoreSample();
@@ -1765,9 +2015,7 @@
     zoom.textContent = fullSize ? "Fit to width" : "Actual size";
     plotArea.scrollTo(0, 0);
   });
-  plot.addEventListener("error", () => {
-    if (selectedFile) showEmpty("Could not open this plot", "Try another observation or check the PNG file.");
-  });
+  byId("retry-plot").addEventListener("click", showObservationPlot);
   window.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.target.closest("input, button, textarea, select, [contenteditable]")) return;
