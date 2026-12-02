@@ -13,7 +13,7 @@ One person runs the viewer on Lonestar6. Each reviewer connects to that same ser
 3. In that SSH session, go to the directory containing the viewer files. Run `hostname -f` and copy the specific login-node hostname to share with reviewers. Then run the viewer command. Replace the redshift catalog path with the path to your copy of `post_chi2_calc.csv`.
 
    ```bash
-   python3 build_vi_dataset.py \
+   python3 /work/11161/kanyuni/ls6/quassiQ_project/quassiQ/docs/build_vi_dataset.py \
      --plots /work/10579/prisha/ls6/desi_project/plots \
      --redshift-csv /work/10579/prisha/ls6/desi_project/post_chi2_calc.csv \
      --latent-csv /work/10579/prisha/ls6/desi_project/latent_info.csv \
@@ -45,3 +45,25 @@ One person runs the viewer on Lonestar6. Each reviewer connects to that same ser
 | The Python viewer stopped | One person restarts it from the same directory. If it starts on a different Lonestar6 node, share the new hostname and reconnect the reviewer tunnels. |
 
 The server saves shared scores and notes in `vi_scores.sqlite3` beside `dataset.json` by default. Keep that SQLite file and reuse it when restarting the viewer. If you launch the viewer from another directory, pass `--score-db /path/to/vi_scores.sqlite3` to reuse your existing reviews.
+
+## If the server is in use
+1. Check PID with 
+
+```bash 
+ss -ltnp 'sport = :8000
+```
+
+2. Check who is using 
+```bash 
+ps -p PID -o user=,args=
+```
+
+3. Kill it if it's me
+```bash
+kill 1491114
+```
+
+4. Check
+```bash 
+ss -ltnp 'sport = :8000'
+```
