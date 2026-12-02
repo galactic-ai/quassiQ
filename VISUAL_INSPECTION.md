@@ -61,7 +61,7 @@ ps -p PID -o user=,args=
 
 3. Kill it if it's me
 ```bash
-kill 1491114
+kill PID
 ```
 
 4. Check
