@@ -19,7 +19,7 @@ One person runs the viewer on Lonestar6. Each reviewer connects to that same ser
      --subset-csv /work/10579/prisha/ls6/desi_project/final_subset.csv \
      --latent-csv /work/10579/prisha/ls6/desi_project/latent_info.csv \
      --score-db /work/11161/kanyuni/ls6/quassiQ_project/quassiQ/vi_scores.sqlite3 \
-     --serve --port 8001
+     --serve --port 8000
    ```
 
 4. Keep that terminal open. On your computer, visit [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Send reviewers the specific hostname and the joining instructions below.
@@ -46,3 +46,25 @@ One person runs the viewer on Lonestar6. Each reviewer connects to that same ser
 | The Python viewer stopped | One person restarts it from the same directory. If it starts on a different Lonestar6 node, share the new hostname and reconnect the reviewer tunnels. |
 
 The server saves shared scores and notes in `vi_scores.sqlite3` beside `dataset.json` by default. Keep that SQLite file and reuse it when restarting the viewer. If you launch the viewer from another directory, pass `--score-db /path/to/vi_scores.sqlite3` to reuse your existing reviews.
+
+## If the server is in use
+1. Check PID with 
+
+```bash 
+ss -ltnp 'sport = :8000
+```
+
+2. Check who is using 
+```bash 
+ps -p PID -o user=,args=
+```
+
+3. Kill it if it's me
+```bash
+kill 1491114
+```
+
+4. Check
+```bash 
+ss -ltnp 'sport = :8000'
+```
