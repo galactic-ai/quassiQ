@@ -14,12 +14,12 @@ One person runs the viewer on Lonestar6. Each reviewer connects to that same ser
 
    ```bash
    python3 /work/11161/kanyuni/ls6/quassiQ_project/quassiQ/docs/build_vi_dataset.py \
-     --plots /work/11161/kanyuni/ls6/quassiQ_project/vi_split_plots \
-     --redshift-csv /work/10579/prisha/ls6/desi_project/final_subset.csv \
-     --subset-csv /work/10579/prisha/ls6/desi_project/final_subset.csv \
-     --latent-csv /work/10579/prisha/ls6/desi_project/latent_info.csv \
-     --score-db /work/11161/kanyuni/ls6/quassiQ_project/quassiQ/vi_scores.sqlite3 \
-     --serve --port 8000
+  --plots /work/11161/kanyuni/ls6/quassiQ_project/vi_split_plots_rebuilt \
+  --redshift-csv /work/10579/prisha/ls6/desi_project/final_subset.csv \
+  --subset-csv /work/10579/prisha/ls6/desi_project/final_subset.csv \
+  --latent-csv /work/10579/prisha/ls6/desi_project/latent_info.csv \
+  --score-db /work/11161/kanyuni/ls6/quassiQ_project/quassiQ/vi_scores.sqlite3 \
+  --serve --port 8000
    ```
 
 4. Keep that terminal open. On your computer, visit [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Send reviewers the specific hostname and the joining instructions below.
@@ -51,7 +51,7 @@ The server saves shared scores and notes in `vi_scores.sqlite3` beside `dataset.
 1. Check PID with 
 
 ```bash 
-ss -ltnp 'sport = :8000
+ss -ltnp 'sport = :8000'
 ```
 
 2. Check who is using 
