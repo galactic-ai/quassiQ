@@ -14,7 +14,7 @@ One person runs the viewer on Lonestar6. Each reviewer connects to that same ser
 
    ```bash
    python3 /work/11161/kanyuni/ls6/quassiQ_project/quassiQ/docs/build_vi_dataset.py \
-  --plots /work/11161/kanyuni/ls6/quassiQ_project/vi_split_plots \
+  --plots /work/11161/kanyuni/ls6/quassiQ_project/vi_split_plots_rebuilt \
   --redshift-csv /work/10579/prisha/ls6/desi_project/final_subset.csv \
   --subset-csv /work/10579/prisha/ls6/desi_project/final_subset.csv \
   --latent-csv /work/10579/prisha/ls6/desi_project/latent_info.csv \
@@ -51,7 +51,7 @@ The server saves shared scores and notes in `vi_scores.sqlite3` beside `dataset.
 1. Check PID with 
 
 ```bash 
-ss -ltnp 'sport = :8000
+ss -ltnp 'sport = :8000'
 ```
 
 2. Check who is using 
